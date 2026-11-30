@@ -2,6 +2,13 @@
 
 # Mat Tooltip (WoW: Forever) v0.4.3
 
+[![MasterRed](https://img.shields.io/badge/MasterRed-Play%20smarter%20%7C%20Know%20more-DB353A?labelColor=141416)](https://github.com/masterred92) ![Independent developer](https://img.shields.io/badge/Independent-Developer-E7E7EA?labelColor=141416)
+
+**Compare available auction and vendor prices directly on material tooltips.**
+
+[Explore the MasterRed addon collection](https://github.com/masterred92)
+
+
 [![Tests](https://github.com/masterred92/MatTooltip/actions/workflows/tests.yml/badge.svg)](https://github.com/masterred92/MatTooltip/actions/workflows/tests.yml) [![WoW: Forever](https://img.shields.io/badge/WoW%3A%20Forever-Interface%2016001-c8a165)](https://github.com/masterred92/MatTooltip/blob/main/MatTooltip.toc) [![Release](https://img.shields.io/github/v/release/masterred92/MatTooltip?label=release)](https://github.com/masterred92/MatTooltip/releases) [![License: MIT](https://img.shields.io/github/license/masterred92/MatTooltip)](https://github.com/masterred92/MatTooltip/blob/main/LICENSE) [![CurseForge](https://img.shields.io/badge/CurseForge-MatTooltip-f16436)](https://www.curseforge.com/wow/addons/mattooltip) [![Wago](https://img.shields.io/badge/Wago-MatTooltip-c1272d)](https://addons.wago.io/addons/mattooltip)
 
 Adds lines to item tooltips for every **crafting mat** (Trade Goods: cloth, herbs, ore and bars, leather, elemental, enchanting and more):
@@ -57,3 +64,8 @@ MIT. Written from scratch; no code copied from other addons.
 
 ## Development
 `tests/run.sh [path-to-wow-ui-source-forever]` runs `luac -p`, luacheck, the mock-client tests and (with a path) the API check against Blizzard's UI source. GitHub Actions runs the same on every push. Releases are packaged by [BigWigsMods/packager](https://github.com/BigWigsMods/packager) only when a `v*` tag is pushed.
+
+## More from MasterRed
+
+- [Price Log](https://github.com/masterred92/PriceLog)
+- [Dwarf Explorer's Bible](https://github.com/masterred92/DwarfExplorersBible)
