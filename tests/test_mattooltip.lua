@@ -81,4 +81,17 @@ hub.Provide("trend", "PriceLog", function(id) if id == 2318 then return { label 
 check(W.tooltip(2318):find("RISING", 1, true), "PriceLog trend shown with the verdict")
 hub.RegisterPrices("PriceLog", function(id) if id == 2318 then return { p = 1, t = W.now + 5 } end end)
 check(M.GetPriceRecord(2318).p == 1, "shared PriceLog price used when newer")
+-- Destructive vendor advice requires a recent, dated auction observation.
+local cfg = { ahCut = 0.05, sellMargin = 1.1, staleDays = 3 }
+local v, why = M.Verdict(2447, 100, { p = 10, t = W.now - 4 * 86400 }, W.now, cfg, false)
+check(v == "HOLD" and why == "price is old", "stale low AH price never recommends vendoring")
+v, why = M.Verdict(2447, 100, { p = 10, t = 0 }, W.now, cfg, false)
+check(v == "HOLD" and why == "price age unknown", "unknown age never recommends vendoring")
+v, why = M.Verdict(2447, 100, { p = 10, t = W.now + 10 }, W.now, cfg, false)
+check(v == "HOLD" and why == "price age unknown", "future timestamp never recommends vendoring")
+v, why = M.Verdict(2447, 100, { p = 10, t = W.now - 60 }, W.now, cfg, false)
+check(v == "VENDOR" and why == nil, "fresh low AH price still permits vendor advice")
+v, why = M.Verdict(2447, 100, { p = 200, t = 0 }, W.now, cfg, false)
+check(v == "SELL ON AH" and why == "price age unknown", "undated high AH price remains labelled")
+check(M.Verdict(2447, 100, { p = 10, t = W.now }, W.now, cfg, true) == "SELL ON AH", "never-vendor protection unchanged")
 W.done("MatTooltip")

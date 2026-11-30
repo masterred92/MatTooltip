@@ -61,14 +61,18 @@ local function priceLogKeepsPrices() return ns.Hub.prices.PriceLog ~= nil end
 -- Pure decision logic.
 function M.Verdict(_, vendor, rec, now, cfg, never)
   local ah = rec and rec.p
-  local stale = rec and (rec.t or 0) > 0 and (now - rec.t) > cfg.staleDays * 86400 -- t = 0: age unknown (e.g. Auctionator)
+  local ageUnknown = rec and ((rec.t or 0) <= 0 or rec.t > now)
+  local stale = rec and not ageUnknown and (now - rec.t) > cfg.staleDays * 86400
   if not ah then
     return "HOLD", (never or not vendor or vendor == 0) and "no AH scan yet" or "scan the AH first"
   end
+  local warning = stale and "price is old" or (ageUnknown and "price age unknown" or nil)
   local net = ah * (1 - cfg.ahCut)
   if never or not vendor or vendor == 0 or net >= vendor * cfg.sellMargin then
-    return "SELL ON AH", stale and "price is old" or nil
+    return "SELL ON AH", warning
   end
+  -- Vendoring is irreversible: never recommend it on an outdated or undated AH comparison.
+  if warning then return "HOLD", warning end
   return "VENDOR", nil
 end
 
