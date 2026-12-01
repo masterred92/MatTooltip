@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.5.0
+- With compatible Dwarf Explorer's Bible and PriceLog installed, expanded tooltips show an optional learned crafting comparison against selling raw inputs; unknown or unclassified prices are excluded by the provider.
 - Hold Shift for a fresh AH-versus-vendor per-item break-even comparison, after auction cut and excluding lost deposits.
 - Explicitly unclassified legacy market prices never trigger vendor recommendations or opportunity-cost comparisons; invalid price records are ignored.
 
