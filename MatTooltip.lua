@@ -128,6 +128,17 @@ local function addLines(tooltip, itemID)
       tooltip:AddLine(("If sold: %s%s vs vendor (excludes lost deposits)"):format(
         comparison.difference < 0 and "-" or "+", C.Money(math.abs(comparison.difference))), 0.6, 0.6, 0.6, true)
     end
+    if IsShiftKeyDown and IsShiftKeyDown() then
+      local deb = _G.KennyDwarfExplorersBible
+      if type(deb) == "table" and type(deb.CraftAlternative) == "function" then
+        local ok, option = pcall(deb.CraftAlternative, itemID)
+        local extra = ok and type(option) == "table" and C.SafeNumber(option.extra)
+        local name = extra and C.Safe(option.name)
+        if extra and extra > 0 and extra < math.huge and type(name) == "string" then
+          tooltip:AddLine("Craft option: " .. name .. " +" .. C.Money(extra) .. " vs selling raw inputs / craft (estimated)", 0.6, 0.8, 0.8, true)
+        end
+      end
+    end
     if never then tooltip:AddLine("|cffff4040NEVER VENDOR|r (scarce)") end
     tooltip:AddLine(COLORS[v] .. v .. "|r" .. (why and (" |cff999999(" .. why .. ")|r") or ""))
     local trend = ns.Hub.Ask("trend", itemID) -- from PriceLog, when it has a week of prices
