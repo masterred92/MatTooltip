@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.4
+- Stale, undated or future-dated low auction prices now yield HOLD instead of an irreversible VENDOR recommendation.
+- High auction-price recommendations explicitly warn when price age is unknown or old.
+- Fresh data and never-vendor protection retain their existing behaviour.
+
 ## 0.4.3
 - `/mattip toggle` says "tooltip lines on/off" instead of a bare "on"/"off".
 - `/mattip margin` explains the new setting (e.g. "beats vendor by 10% or more").
