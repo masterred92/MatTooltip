@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+- Hold Shift for a fresh AH-versus-vendor per-item break-even comparison, after auction cut and excluding lost deposits.
+- Explicitly unclassified legacy market prices never trigger vendor recommendations or opportunity-cost comparisons; invalid price records are ignored.
+
 ## 0.4.4
 - Stale, undated or future-dated low auction prices now yield HOLD instead of an irreversible VENDOR recommendation.
 - High auction-price recommendations explicitly warn when price age is unknown or old.
