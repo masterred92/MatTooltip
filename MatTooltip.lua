@@ -76,6 +76,17 @@ function M.Verdict(_, vendor, rec, now, cfg, never)
   return "VENDOR", nil
 end
 
+-- Conditional opportunity cost for selling to a vendor instead of listing once.
+function M.SaleComparison(vendor, rec, now, cfg)
+  local price = rec and C.SafeNumber(rec.p)
+  local t = rec and C.SafeNumber(rec.t)
+  vendor = C.SafeNumber(vendor)
+  if not (vendor and vendor > 0 and price and price > 0 and price < math.huge and t and t > 0 and t <= now
+      and now - t <= cfg.staleDays * 86400 and cfg.ahCut >= 0 and cfg.ahCut < 1) then return nil end
+  local net = math.floor(price * (1 - cfg.ahCut))
+  return { net = net, difference = net - vendor, breakEven = math.ceil(vendor / (1 - cfg.ahCut)) }
+end
+
 -- Verdict for one item without a tooltip (Bagnon overlay, LDB): nil if it isn't a trade good.
 function M.ItemVerdict(itemID)
   if not (db and settings and itemID) or not isMat(itemID) then return nil end
@@ -108,6 +119,12 @@ local function addLines(tooltip, itemID)
       tooltip:AddDoubleLine(src and ("AH (" .. src .. ")") or "AH (your scan)", C.Money(rec and rec.p), 0.8, 0.8, 0.8, 1, 1, 1)
     end
     tooltip:AddDoubleLine("Vendor", C.Money(vendor), 0.8, 0.8, 0.8, 1, 1, 1)
+    local comparison = M.SaleComparison(vendor, rec, C.Now(), settings)
+    if comparison and IsShiftKeyDown and IsShiftKeyDown() then
+      tooltip:AddLine("AH break-even vs vendor: " .. C.Money(comparison.breakEven) .. " per item", 0.6, 0.8, 0.8)
+      tooltip:AddLine(("If sold: %s%s vs vendor (excludes lost deposits)"):format(
+        comparison.difference < 0 and "-" or "+", C.Money(math.abs(comparison.difference))), 0.6, 0.6, 0.6, true)
+    end
     if never then tooltip:AddLine("|cffff4040NEVER VENDOR|r (scarce)") end
     tooltip:AddLine(COLORS[v] .. v .. "|r" .. (why and (" |cff999999(" .. why .. ")|r") or ""))
     local trend = ns.Hub.Ask("trend", itemID) -- from PriceLog, when it has a week of prices
