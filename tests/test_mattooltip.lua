@@ -94,4 +94,17 @@ check(v == "VENDOR" and why == nil, "fresh low AH price still permits vendor adv
 v, why = M.Verdict(2447, 100, { p = 200, t = 0 }, W.now, cfg, false)
 check(v == "SELL ON AH" and why == "price age unknown", "undated high AH price remains labelled")
 check(M.Verdict(2447, 100, { p = 10, t = W.now }, W.now, cfg, true) == "SELL ON AH", "never-vendor protection unchanged")
+local comparison = M.SaleComparison(100, { p = 200, t = W.now }, W.now, cfg)
+check(comparison and comparison.net == 190 and comparison.difference == 90 and comparison.breakEven == 106, "AH opportunity cost and break-even")
+check(M.SaleComparison(100, { p = 200, t = W.now + 1 }, W.now, cfg) == nil, "future observations excluded from comparison")
+check(M.SaleComparison(100, { p = 200, t = 0 }, W.now, cfg) == nil, "unknown observations excluded")
+v, why = M.Verdict(2447, 100, { p = 10, t = W.now, market = "legacy" }, W.now, cfg, false)
+check(v == "HOLD" and why == "legacy market unclassified", "legacy mixed-market price does not trigger vendor advice")
+check(M.SaleComparison(100, { p = 200, t = W.now, market = "legacy" }, W.now, cfg) == nil, "legacy comparison excluded")
+IsShiftKeyDown = function() return true end
+KennyDwarfExplorersBible = { CraftAlternative = function(id) if id == 2447 then return { name = "Test craft", extra = 50 } end end }
+check(W.tooltip(2447):find("Craft option: Test craft", 1, true), "optional expanded craft comparison")
+KennyDwarfExplorersBible.CraftAlternative = function() error("optional provider failure") end
+check(not W.tooltip(2447):find("Craft option:", 1, true), "broken optional provider contained")
+KennyDwarfExplorersBible = nil; IsShiftKeyDown = nil
 W.done("MatTooltip")

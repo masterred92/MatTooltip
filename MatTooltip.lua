@@ -60,13 +60,15 @@ local function priceLogKeepsPrices() return ns.Hub.prices.PriceLog ~= nil end
 
 -- Pure decision logic.
 function M.Verdict(_, vendor, rec, now, cfg, never)
-  local ah = rec and rec.p
-  local ageUnknown = rec and ((rec.t or 0) <= 0 or rec.t > now)
-  local stale = rec and not ageUnknown and (now - rec.t) > cfg.staleDays * 86400
+  local ah = rec and C.SafeNumber(rec.p)
+  if ah and (ah <= 0 or ah >= math.huge) then ah = nil end
+  local stamp = rec and C.SafeNumber(rec.t)
+  local ageUnknown = rec and (not stamp or stamp <= 0 or stamp > now)
+  local stale = rec and not ageUnknown and (now - stamp) > cfg.staleDays * 86400
   if not ah then
     return "HOLD", (never or not vendor or vendor == 0) and "no AH scan yet" or "scan the AH first"
   end
-  local warning = stale and "price is old" or (ageUnknown and "price age unknown" or nil)
+  local warning = stale and "price is old" or (ageUnknown and "price age unknown" or nil) or (rec and rec.market == "legacy" and "legacy market unclassified" or nil)
   local net = ah * (1 - cfg.ahCut)
   if never or not vendor or vendor == 0 or net >= vendor * cfg.sellMargin then
     return "SELL ON AH", warning
@@ -74,6 +76,18 @@ function M.Verdict(_, vendor, rec, now, cfg, never)
   -- Vendoring is irreversible: never recommend it on an outdated or undated AH comparison.
   if warning then return "HOLD", warning end
   return "VENDOR", nil
+end
+
+-- Conditional opportunity cost for selling to a vendor instead of listing once.
+function M.SaleComparison(vendor, rec, now, cfg)
+  if rec and rec.market == "legacy" then return nil end
+  local price = rec and C.SafeNumber(rec.p)
+  local t = rec and C.SafeNumber(rec.t)
+  vendor = C.SafeNumber(vendor)
+  if not (vendor and vendor > 0 and price and price > 0 and price < math.huge and t and t > 0 and t <= now
+      and now - t <= cfg.staleDays * 86400 and cfg.ahCut >= 0 and cfg.ahCut < 1) then return nil end
+  local net = math.floor(price * (1 - cfg.ahCut))
+  return { net = net, difference = net - vendor, breakEven = math.ceil(vendor / (1 - cfg.ahCut)) }
 end
 
 -- Verdict for one item without a tooltip (Bagnon overlay, LDB): nil if it isn't a trade good.
@@ -108,6 +122,23 @@ local function addLines(tooltip, itemID)
       tooltip:AddDoubleLine(src and ("AH (" .. src .. ")") or "AH (your scan)", C.Money(rec and rec.p), 0.8, 0.8, 0.8, 1, 1, 1)
     end
     tooltip:AddDoubleLine("Vendor", C.Money(vendor), 0.8, 0.8, 0.8, 1, 1, 1)
+    local comparison = M.SaleComparison(vendor, rec, C.Now(), settings)
+    if comparison and IsShiftKeyDown and IsShiftKeyDown() then
+      tooltip:AddLine("AH break-even vs vendor: " .. C.Money(comparison.breakEven) .. " per item", 0.6, 0.8, 0.8)
+      tooltip:AddLine(("If sold: %s%s vs vendor (excludes lost deposits)"):format(
+        comparison.difference < 0 and "-" or "+", C.Money(math.abs(comparison.difference))), 0.6, 0.6, 0.6, true)
+    end
+    if IsShiftKeyDown and IsShiftKeyDown() then
+      local deb = _G.KennyDwarfExplorersBible
+      if type(deb) == "table" and type(deb.CraftAlternative) == "function" then
+        local ok, option = pcall(deb.CraftAlternative, itemID)
+        local extra = ok and type(option) == "table" and C.SafeNumber(option.extra)
+        local name = extra and C.Safe(option.name)
+        if extra and extra > 0 and extra < math.huge and type(name) == "string" then
+          tooltip:AddLine("Craft option: " .. name .. " +" .. C.Money(extra) .. " vs selling raw inputs / craft (estimated)", 0.6, 0.8, 0.8, true)
+        end
+      end
+    end
     if never then tooltip:AddLine("|cffff4040NEVER VENDOR|r (scarce)") end
     tooltip:AddLine(COLORS[v] .. v .. "|r" .. (why and (" |cff999999(" .. why .. ")|r") or ""))
     local trend = ns.Hub.Ask("trend", itemID) -- from PriceLog, when it has a week of prices
