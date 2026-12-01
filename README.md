@@ -1,6 +1,8 @@
 <p align="center"><img src="media/logo.png" alt="MatTooltip logo" width="200"></p>
 
-# Mat Tooltip (WoW: Forever) v0.4.4
+# Mat Tooltip (WoW: Forever) v0.5.0
+
+Hold Shift for AH-versus-vendor break-even and optional learned crafting comparisons from compatible PriceLog and Dwarf Explorer's Bible. Legacy unclassified observations are not used for irreversible vendor advice.
 
 [![MasterRed](https://img.shields.io/badge/MasterRed-Play%20smarter%20%7C%20Know%20more-DB353A?labelColor=141416)](https://github.com/masterred92) ![Independent developer](https://img.shields.io/badge/Independent-Developer-E7E7EA?labelColor=141416)
 
