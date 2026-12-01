@@ -60,13 +60,15 @@ local function priceLogKeepsPrices() return ns.Hub.prices.PriceLog ~= nil end
 
 -- Pure decision logic.
 function M.Verdict(_, vendor, rec, now, cfg, never)
-  local ah = rec and rec.p
-  local ageUnknown = rec and ((rec.t or 0) <= 0 or rec.t > now)
-  local stale = rec and not ageUnknown and (now - rec.t) > cfg.staleDays * 86400
+  local ah = rec and C.SafeNumber(rec.p)
+  if ah and (ah <= 0 or ah >= math.huge) then ah = nil end
+  local stamp = rec and C.SafeNumber(rec.t)
+  local ageUnknown = rec and (not stamp or stamp <= 0 or stamp > now)
+  local stale = rec and not ageUnknown and (now - stamp) > cfg.staleDays * 86400
   if not ah then
     return "HOLD", (never or not vendor or vendor == 0) and "no AH scan yet" or "scan the AH first"
   end
-  local warning = stale and "price is old" or (ageUnknown and "price age unknown" or nil)
+  local warning = stale and "price is old" or (ageUnknown and "price age unknown" or nil) or (rec and rec.market == "legacy" and "legacy market unclassified" or nil)
   local net = ah * (1 - cfg.ahCut)
   if never or not vendor or vendor == 0 or net >= vendor * cfg.sellMargin then
     return "SELL ON AH", warning
@@ -78,6 +80,7 @@ end
 
 -- Conditional opportunity cost for selling to a vendor instead of listing once.
 function M.SaleComparison(vendor, rec, now, cfg)
+  if rec and rec.market == "legacy" then return nil end
   local price = rec and C.SafeNumber(rec.p)
   local t = rec and C.SafeNumber(rec.t)
   vendor = C.SafeNumber(vendor)
