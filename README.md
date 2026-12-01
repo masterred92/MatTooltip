@@ -1,6 +1,6 @@
 <p align="center"><img src="media/logo.png" alt="MatTooltip logo" width="200"></p>
 
-# Mat Tooltip (WoW: Forever) v0.4.3
+# Mat Tooltip (WoW: Forever) v0.4.4
 
 [![MasterRed](https://img.shields.io/badge/MasterRed-Play%20smarter%20%7C%20Know%20more-DB353A?labelColor=141416)](https://github.com/masterred92) ![Independent developer](https://img.shields.io/badge/Independent-Developer-E7E7EA?labelColor=141416)
 
@@ -28,8 +28,10 @@ It never buys, sells, posts or clicks anything. The scan only runs when you type
 
 **Works with:** PriceLog (uses its prices and shows its 7-day trend; no second price store), NeutralFlip (one tooltip block, no repeated AH price), GoldPerSpot (shows the sell-or-craft verdict on your loot). Works fully on its own.
 
+Old or undated low auction prices give HOLD rather than VENDOR; high-price recommendations retain an age warning.
+
 ## Download
-- **CurseForge:** https://www.curseforge.com/wow/addons/mattooltip. Author: [MasterRed92](https://www.curseforge.com/members/masterred92/projects).
+- **CurseForge:** https://www.curseforge.com/wow/addons/mattooltip. Author: [MasterRed92](https://www.curseforge.com/members/masterred/projects).
 - **Wago Addons:** https://addons.wago.io/addons/mattooltip.
 - **GitHub:** [Releases](https://github.com/masterred92/MatTooltip/releases) · [Issues](https://github.com/masterred92/MatTooltip/issues)
 - **Companion addons** (optional, they share AH scans): [NeutralFlip](https://github.com/masterred92/NeutralFlip) · [PriceLog](https://github.com/masterred92/PriceLog) · [GoldPerSpot](https://github.com/masterred92/GoldPerSpot) · [Dwarf Explorer's Bible](https://www.curseforge.com/wow/addons/dwarf-explorers-bible)
