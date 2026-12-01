@@ -94,4 +94,8 @@ check(v == "VENDOR" and why == nil, "fresh low AH price still permits vendor adv
 v, why = M.Verdict(2447, 100, { p = 200, t = 0 }, W.now, cfg, false)
 check(v == "SELL ON AH" and why == "price age unknown", "undated high AH price remains labelled")
 check(M.Verdict(2447, 100, { p = 10, t = W.now }, W.now, cfg, true) == "SELL ON AH", "never-vendor protection unchanged")
+local comparison = M.SaleComparison(100, { p = 200, t = W.now }, W.now, cfg)
+check(comparison and comparison.net == 190 and comparison.difference == 90 and comparison.breakEven == 106, "AH opportunity cost and break-even")
+check(M.SaleComparison(100, { p = 200, t = W.now + 1 }, W.now, cfg) == nil, "future observations excluded from comparison")
+check(M.SaleComparison(100, { p = 200, t = 0 }, W.now, cfg) == nil, "unknown observations excluded")
 W.done("MatTooltip")
