@@ -101,4 +101,10 @@ check(M.SaleComparison(100, { p = 200, t = 0 }, W.now, cfg) == nil, "unknown obs
 v, why = M.Verdict(2447, 100, { p = 10, t = W.now, market = "legacy" }, W.now, cfg, false)
 check(v == "HOLD" and why == "legacy market unclassified", "legacy mixed-market price does not trigger vendor advice")
 check(M.SaleComparison(100, { p = 200, t = W.now, market = "legacy" }, W.now, cfg) == nil, "legacy comparison excluded")
+IsShiftKeyDown = function() return true end
+KennyDwarfExplorersBible = { CraftAlternative = function(id) if id == 2447 then return { name = "Test craft", extra = 50 } end end }
+check(W.tooltip(2447):find("Craft option: Test craft", 1, true), "optional expanded craft comparison")
+KennyDwarfExplorersBible.CraftAlternative = function() error("optional provider failure") end
+check(not W.tooltip(2447):find("Craft option:", 1, true), "broken optional provider contained")
+KennyDwarfExplorersBible = nil; IsShiftKeyDown = nil
 W.done("MatTooltip")
