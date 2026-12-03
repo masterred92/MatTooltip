@@ -25,7 +25,13 @@ end
 local b = newButton()
 b:Update({ itemID = 2447 })
 check(b.KennyMatTooltipTag and b.KennyMatTooltipTag.text == "?", "mat with no scan: ? tag")
-KennyMatTooltipDB.prices[2447] = { p = 500, t = W.now }
+W.zone = "Ironforge"
+W.fire("AUCTION_HOUSE_SHOW")
+SlashCmdList.KENNYMATTOOLTIP("scan")
+W.replicate = { { 2447, 1, 500 } }
+W.fire("REPLICATE_ITEM_LIST_UPDATE")
+W.runTimers()
+W.fire("AUCTION_HOUSE_CLOSED")
 b:Update({ itemID = 2447 })
 check(b.KennyMatTooltipTag.text == "SELL", "scanned mat worth selling: SELL tag")
 b:Update({ itemID = 25 })

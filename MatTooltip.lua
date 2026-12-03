@@ -42,12 +42,59 @@ local function isMat(itemID)
 end
 M.IsMat = isMat
 
--- Newest price: the shared store (PriceLog, if installed) or this addon's own scans; then Auctionator's data.
+local capitals = {
+  ["Stormwind City"] = "Alliance", Stormwind = "Alliance", Ironforge = "Alliance", Darnassus = "Alliance",
+  ["The Exodar"] = "Alliance", Orgrimmar = "Horde", ["Thunder Bluff"] = "Horde",
+  Undercity = "Horde", ["Silvermoon City"] = "Horde",
+}
+
+local function scope()
+  local realm = GetRealmName and C.Safe(GetRealmName())
+  local faction = UnitFactionGroup and C.Safe(UnitFactionGroup("player"))
+  if realm and realm ~= "" and (faction == "Alliance" or faction == "Horde") then
+    return realm .. "/" .. faction, faction
+  end
+end
+
+local function atFactionHouse()
+  local key, faction = scope()
+  if not key then return false end
+  local zone = C.GetZone()
+  local neutral = _G.KennyNeutralFlip
+  if neutral and neutral.CurrentKind then
+    local kind = neutral.CurrentKind()
+    if kind and kind ~= faction then return false end
+  end
+  return capitals[zone] == faction
+end
+
+local function ownPrice(itemID)
+  local key = scope()
+  local bucket = db and key and db.marketPrices[key]
+  return bucket and bucket[itemID]
+end
+
+local function usable(r)
+  local p = type(r) == "table" and C.SafeNumber(r.p)
+  return p and p > 0 and p < math.huge
+end
+
 function M.GetPriceRecord(itemID)
-  local own = db and db.prices[itemID]
-  local shared = ns.Hub.GetPrice(itemID, ADDON)
-  if shared and (not own or (shared.t or 0) > (own.t or 0)) then return shared end
-  if own then return own end
+  local own = ownPrice(itemID)
+  local shared
+  if KennyPriceLog and type(KennyPriceLog.GetTrustedPrice) == "function" then
+    shared = KennyPriceLog.GetTrustedPrice(itemID, "faction", settings.staleDays * 86400)
+  end
+  if not shared then shared = ns.Hub.GetPrice(itemID, ADDON) end
+  if usable(shared) and shared.market == "faction" then
+    local stamp = C.SafeNumber(shared.t)
+    if stamp and stamp > 0 and stamp <= C.Now() and
+      (not usable(own) or stamp >= (C.SafeNumber(own.t) or 0)) then return shared end
+  end
+  if usable(own) then return own end
+  if usable(shared) then return shared end
+  local legacy = db and db.prices[itemID]
+  if usable(legacy) then return {p = legacy.p, t = legacy.t, market = "legacy", src = "legacy scan"} end
   local api = type(Auctionator) == "table" and Auctionator.API and Auctionator.API.v1
   if api and api.GetAuctionPriceByItemID then
     local ok, price = pcall(api.GetAuctionPriceByItemID, "MatTooltip", itemID)
@@ -61,7 +108,7 @@ local function priceLogKeepsPrices() return ns.Hub.prices.PriceLog ~= nil end
 -- Pure decision logic.
 function M.Verdict(_, vendor, rec, now, cfg, never)
   local ah = rec and C.SafeNumber(rec.p)
-  if ah and (ah <= 0 or ah >= math.huge) then ah = nil end
+  if ah and not (ah > 0 and ah < math.huge) then ah = nil end
   local stamp = rec and C.SafeNumber(rec.t)
   local ageUnknown = rec and (not stamp or stamp <= 0 or stamp > now)
   local stale = rec and not ageUnknown and (now - stamp) > cfg.staleDays * 86400
@@ -69,6 +116,7 @@ function M.Verdict(_, vendor, rec, now, cfg, never)
     return "HOLD", (never or not vendor or vendor == 0) and "no AH scan yet" or "scan the AH first"
   end
   local warning = stale and "price is old" or (ageUnknown and "price age unknown" or nil) or (rec and rec.market == "legacy" and "legacy market unclassified" or nil)
+  if rec.market ~= "faction" then return "HOLD", warning or "market unconfirmed" end
   local net = ah * (1 - cfg.ahCut)
   if never or not vendor or vendor == 0 or net >= vendor * cfg.sellMargin then
     return "SELL ON AH", warning
@@ -80,7 +128,7 @@ end
 
 -- Conditional opportunity cost for selling to a vendor instead of listing once.
 function M.SaleComparison(vendor, rec, now, cfg)
-  if rec and rec.market == "legacy" then return nil end
+  if not rec or rec.market ~= "faction" then return nil end
   local price = rec and C.SafeNumber(rec.p)
   local t = rec and C.SafeNumber(rec.t)
   vendor = C.SafeNumber(vendor)
@@ -99,7 +147,7 @@ function M.ItemVerdict(itemID)
 end
 function M.Settings() return settings end
 -- For our other addons: our own scan prices (used only when PriceLog isn't installed) and the verdict per mat.
-ns.Hub.RegisterPrices(ADDON, function(itemID) return db and db.prices[itemID] end)
+ns.Hub.RegisterPrices(ADDON, ownPrice)
 ns.Hub.Provide("verdict", ADDON, function(itemID) return (M.ItemVerdict(itemID)) end)
 
 -- Tooltip providers (plugin API): getLine(itemID) -> text or nil.
@@ -159,11 +207,13 @@ end
 
 -- AH scan: started only by you via /mattip scan at an open AH; processed in chunks, out of combat.
 local ahOpen, scanning, scanToken = false, false, 0
-local function ProcessScan()
+local function ProcessScan(token, key)
   local n = C.AHNumReplicate()
   local best, i, now = {}, 0, C.Now()
   local safeStep
   local function step()
+    if token ~= scanToken or not ahOpen then return end
+    if scope() ~= key or not atFactionHouse() then scanning = false; return end
     if C.InCombat() then C_Timer.After(1, safeStep) return end
     local stop = math.min(i + 500, n)
     while i < stop do
@@ -182,7 +232,9 @@ local function ProcessScan()
       scanning = false -- PriceLog reports the scan; no second chat line
       return
     end
-    for id, r in pairs(best) do db.prices[id] = r; k = k + 1 end
+    local target = db.marketPrices[key] or {}
+    db.marketPrices[key] = target
+    for id, r in pairs(best) do r.market = "faction"; target[id] = r; k = k + 1 end
     scanning = false
     Core.Print("saved prices for " .. k .. " mats.")
   end
@@ -203,18 +255,19 @@ f:SetScript("OnEvent", function(_, event, arg1)
     local ok
     db, ok = Core.Migrate(src, migrations, SCHEMA)
     db.neverVendor, db.prices = db.neverVendor or {}, db.prices or {}
+    db.marketPrices = db.marketPrices or {}
     KennyMatTooltipDB = db
     if ok then MatTooltipDB = nil end
     settings = Core.Settings(db.settings, DEFAULTS)
     ns.Hub.AddTooltip(ADDON, 30, function(tt, _, data) OnItemTooltip(tt, data) end) -- after prices, in our shared block
-  elseif event == "AUCTION_HOUSE_SHOW" then ahOpen = true
-  elseif event == "AUCTION_HOUSE_CLOSED" then ahOpen = false
-  elseif event == "REPLICATE_ITEM_LIST_UPDATE" and (scanning or (ns.Hub.ScanActive() and not priceLogKeepsPrices())) then
+  elseif event == "AUCTION_HOUSE_SHOW" then ahOpen, scanning, scanToken = true, false, scanToken + 1
+  elseif event == "AUCTION_HOUSE_CLOSED" then ahOpen, scanning, scanToken = false, false, scanToken + 1
+  elseif event == "REPLICATE_ITEM_LIST_UPDATE" and ahOpen and atFactionHouse() and (scanning or (ns.Hub.ScanActive() and not priceLogKeepsPrices())) then
     scanning = true -- a scan another of our addons started feeds us too
     -- Fires repeatedly while item info streams in: process once, 2s after the last update.
     scanToken = scanToken + 1
-    local token = scanToken
-    C_Timer.After(2, function() if token == scanToken and scanning then ProcessScan() end end)
+    local token, key = scanToken, scope()
+    C_Timer.After(2, function() if token == scanToken and scanning then ProcessScan(token, key) end end)
   end
 end)
 
@@ -230,7 +283,7 @@ Core.Setup({ cmd = "/mattip",
   firstRun = { L["Welcome! Crafting mats now show an AH price and a SELL ON AH / VENDOR / HOLD verdict. /mattip for commands."] }, -- one line on first install only
   debugLines = function()
     local n = 0
-    for _ in pairs(db and db.prices or {}) do n = n + 1 end
+    for _ in pairs(db and db.marketPrices[scope()] or {}) do n = n + 1 end
     return { ("%s: %d (%s)"):format(L["own prices stored"], n, priceLogKeepsPrices() and L["PriceLog keeps prices"] or L["no PriceLog"]) }
   end })
 
@@ -243,6 +296,7 @@ SlashCmdList.KENNYMATTOOLTIP = function(msg)
   if cmd == "scan" then
     if not ahOpen then Core.Print("open the auction house first.") return end
     if C.InCombat() then Core.Print("not in combat.") return end
+    if not atFactionHouse() then Core.Print("open a recognized faction auction house to scan.") return end
     if not C.AHReady() then Core.Print("AH busy, try again shortly.") return end
     local mine, by, left = ns.Hub.ClaimScan(ADDON)
     if not mine then Core.Print(("%s %s; %s %d min. %s"):format(L["a full scan was already started by"], by or "?", L["next one in"], math.ceil(left / 60), L["Its results are recorded here too."])) return end
@@ -270,7 +324,7 @@ SlashCmdList.KENNYMATTOOLTIP = function(msg)
   elseif cmd == "plugins" then for _, l in ipairs(providers.Describe()) do Core.Print(l) end
   elseif cmd == "report" then
     local n = 0
-    for _ in pairs(db.prices) do n = n + 1 end
+    for _ in pairs(db.marketPrices[scope()] or {}) do n = n + 1 end
     Core.ShowReport({ "schema " .. tostring(db.schema), "prices stored: " .. n, "enabled: " .. tostring(settings.enabled),
       "PriceLog loaded: " .. tostring(KennyPriceLog ~= nil), "providers: " .. #providers.list })
   else
