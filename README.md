@@ -1,6 +1,6 @@
 <p align="center"><img src="media/logo.png" alt="MatTooltip logo" width="200"></p>
 
-# Mat Tooltip (WoW: Forever) v0.5.1
+# Mat Tooltip (WoW: Forever) v0.5.2
 
 Hold Shift for AH-versus-vendor break-even and optional learned crafting comparisons from compatible PriceLog and Dwarf Explorer's Bible. Legacy unclassified observations are not used for irreversible vendor advice.
 
@@ -21,6 +21,7 @@ Adds lines to item tooltips for every **crafting mat** (Trade Goods: cloth, herb
   - SELL ON AH when the AH price after the 5% faction cut beats vendor by 10% or more; otherwise VENDOR.
   - HOLD when there's no scan yet. Never-vendor mats are never VENDOR.
   - A scan older than 3 days adds "price is old".
+  - On WoW: Forever the client reports no realm name, so prices are kept in one price book per faction: your characters of the same faction on different realms share it, and a scan on one realm replaces the other realm's prices.
 
 It never buys, sells, posts or clicks anything. The scan only runs when you type the command.
 

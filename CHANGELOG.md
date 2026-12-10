@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2
+- Documented a WoW: Forever limit: the client reports no realm name, so auction prices are kept in one price book per faction. Your characters of the same faction on different realms share it, and a scan on one realm replaces the other realm's prices.
+- KennyShared 2.0.1: settings load safely after going back to an older version of the addon; saved data from a newer version no longer causes a Lua error on login.
+
 ## 0.5.1
 - Isolate auction scans by realm and faction, cancel interrupted scans, and require classified prices for vendor advice.
 
