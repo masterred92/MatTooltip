@@ -48,10 +48,11 @@ local capitals = {
   Undercity = "Horde", ["Silvermoon City"] = "Horde",
 }
 
+-- WoW: Forever returns "" for every realm name since Nov 19, 2026: a plain "" is a valid realm ("/Horde"); secret is not.
 local function scope()
   local realm = GetRealmName and C.Safe(GetRealmName())
   local faction = UnitFactionGroup and C.Safe(UnitFactionGroup("player"))
-  if realm and realm ~= "" and (faction == "Alliance" or faction == "Horde") then
+  if type(realm) == "string" and (faction == "Alliance" or faction == "Horde") then
     return realm .. "/" .. faction, faction
   end
 end

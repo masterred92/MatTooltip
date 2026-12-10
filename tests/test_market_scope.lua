@@ -21,6 +21,14 @@ W.runTimers()
 W.check(M.GetPriceRecord(2447).market == "faction", "recognized faction scan is scoped")
 GetRealmName = function() return "AnotherRealm" end
 W.check(M.GetPriceRecord(2447) == nil, "realm switch cannot read prior realm")
+GetRealmName = function() return "" end
+W.check(M.GetPriceRecord(2447) == nil, "Forever's empty realm name cannot read a named realm's scan")
+W.fire("AUCTION_HOUSE_SHOW")
+W.fire("REPLICATE_ITEM_LIST_UPDATE")
+W.runTimers()
+W.check(M.GetPriceRecord(2447) and M.GetPriceRecord(2447).market == "faction", "Forever's empty realm name still scans and scopes")
+W.check(db.marketPrices["/Alliance"] and db.marketPrices["TestRealm/Alliance"], "empty-realm scan kept apart from the named realm's")
+GetRealmName = function() return "AnotherRealm" end
 W.zone = "Gadgetzan"
 W.fire("AUCTION_HOUSE_SHOW")
 W.fire("REPLICATE_ITEM_LIST_UPDATE")
