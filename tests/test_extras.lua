@@ -40,6 +40,13 @@ local b2 = newButton(); b2:Update({}); check(b2.KennyMatTooltipTag == nil, "empt
 W.secret[2447] = true; b:Update({ itemID = 2447 }); W.secret[2447] = nil
 check(not b.KennyMatTooltipTag.shown, "secret itemID: no tag")
 b:Update({ itemID = 2447 })
+local fresh = newButton()
+W.combat = true
+fresh:Update({ itemID = 2447 })
+check(fresh.KennyMatTooltipTag == nil, "combat does not create a new Bagnon tag")
+W.combat = false
+fresh:Update({ itemID = 2447 })
+check(fresh.KennyMatTooltipTag and fresh.KennyMatTooltipTag.shown, "tag appears after combat")
 SlashCmdList.KENNYMATTOOLTIP("bagnon")
 check(not b.KennyMatTooltipTag.shown, "/mattip bagnon turns markers off and refreshes")
 SlashCmdList.KENNYMATTOOLTIP("bagnon")

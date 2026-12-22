@@ -16,6 +16,7 @@ local function mark(button)
   local tag = verdict and TAGS[verdict]
   if not tag then if fs then fs:Hide() end return end
   if not fs then
+    if C.InCombat() then return end -- creating a FontString on a bag button in combat can taint
     fs = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     fs:SetPoint("TOPLEFT", button, "TOPLEFT", 2, -2)
     button.KennyMatTooltipTag = fs
