@@ -4,10 +4,13 @@ M.now, M.clock, M.combat, M.money = 1790000000, 1000, false, 0
 M.items = { -- itemID -> { name, classID, subClassID, sellPrice } (IDs checked on auctionhouse.fyi Forever data)
   [2318] = { "Light Leather", 7, 6, 15 }, [2447] = { "Peacebloom", 7, 9, 10 },
   [249427] = { "Pristine Leather", 7, 6, 500 }, [249399] = { "Frilled Lichen", 7, 9, 300 },
-  [2589] = { "Linen Cloth", 7, 5, 13 }, [25] = { "Worn Shortsword", 2, 7, 1 } }
+  [2589] = { "Linen Cloth", 7, 5, 13 }, [25] = { "Worn Shortsword", 2, 7, 1 },
+  [2996] = { "Bolt of Linen Cloth", 7, 5, 20 }, [2770] = { "Copper Ore", 7, 7, 5 },
+  [2840] = { "Copper Bar", 7, 7, 10 }, [2672] = { "Stringy Wolf Meat", 7, 8, 4 } }
 M.bags = { [0] = {} }       -- bag -> { slot -> {itemID, count} }
 M.replicate, M.browse, M.commodity = {}, {}, {}
 M.secret = {}               -- values listed here are "secret"
+M.skills, M.chefAura = {}, nil
 M.timers, M.hooks, M.frames, M.tooltipLines = {}, {}, {}, {}
 M.prints = {}
 
@@ -66,6 +69,8 @@ function M.install(env)
     GetBrowseResults = function() return M.browse end,
     GetNumCommoditySearchResults = function(id) return #(M.commodity[id] or {}) end,
     GetCommoditySearchResultInfo = function(id, i) return M.commodity[id][i] end }
+  env.C_SkillInfo = { GetSkillLineInfoByID = function(id) local r = M.skills[id]; if r then return { rank = r, skillID = id } end end }
+  env.C_UnitAuras = { GetPlayerAuraBySpellID = function(id) if id == 1225457 then return M.chefAura end end }
   env.C_AddOns = { GetAddOnMetadata = function(_, field) if field == "Version" then return "test" end end,
     GetNumAddOns = function() return 0 end, GetAddOnInfo = function() end }
   env.TooltipDataProcessor = { AddTooltipPostCall = function(t, fn) M.hooks[#M.hooks + 1] = { t, fn } end }

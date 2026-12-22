@@ -1,8 +1,8 @@
 <p align="center"><img src="media/logo.png" alt="MatTooltip logo" width="200"></p>
 
-# Mat Tooltip (WoW: Forever) v0.5.2
+# Mat Tooltip (WoW: Forever) v0.6.0
 
-Hold Shift for AH-versus-vendor break-even and optional learned crafting comparisons from compatible PriceLog and Dwarf Explorer's Bible. Legacy unclassified observations are not used for irreversible vendor advice.
+Hold Shift for AH-versus-vendor break-even, craft-versus-buy on known conversions, and optional learned crafting comparisons from compatible PriceLog and Dwarf Explorer's Bible. Market verdicts stay labelled separately from this character's professions. Legacy unclassified observations are not used for irreversible vendor advice.
 
 [![MasterRed](https://img.shields.io/badge/MasterRed-Play%20smarter%20%7C%20Know%20more-DB353A?labelColor=141416)](https://github.com/masterred92) ![Independent developer](https://img.shields.io/badge/Independent-Developer-E7E7EA?labelColor=141416)
 
@@ -11,7 +11,7 @@ Hold Shift for AH-versus-vendor break-even and optional learned crafting compari
 [Explore the MasterRed addon collection](https://github.com/masterred92)
 
 
-[![Tests](https://github.com/masterred92/MatTooltip/actions/workflows/tests.yml/badge.svg)](https://github.com/masterred92/MatTooltip/actions/workflows/tests.yml) [![WoW: Forever](https://img.shields.io/badge/WoW%3A%20Forever-Interface%2016001-c8a165)](https://github.com/masterred92/MatTooltip/blob/main/MatTooltip.toc) [![Release](https://img.shields.io/github/v/release/masterred92/MatTooltip?label=release)](https://github.com/masterred92/MatTooltip/releases) [![License: MIT](https://img.shields.io/github/license/masterred92/MatTooltip)](https://github.com/masterred92/MatTooltip/blob/main/LICENSE) [![CurseForge](https://img.shields.io/badge/CurseForge-MatTooltip-f16436)](https://www.curseforge.com/wow/addons/mattooltip) [![Wago](https://img.shields.io/badge/Wago-MatTooltip-c1272d)](https://addons.wago.io/addons/mattooltip)
+[![Tests](https://github.com/masterred92/MatTooltip/actions/workflows/tests.yml/badge.svg)](https://github.com/masterred92/MatTooltip/actions/workflows/tests.yml) [![WoW: Forever](https://img.shields.io/badge/WoW%3A%20Forever-Interface%2016001-c8a165)](https://github.com/masterred92/MatTooltip/blob/main/MatTooltip.toc) [![Release](https://img.shields.io/github/v/release/masterred92/MatTooltip?label=release)](https://github.com/masterred92/MatTooltip/releases) [![License: MIT](https://img.shields.io/github/license/masterred92/MatTooltip)](https://github.com/masterred92/MatTooltip/blob/main/LICENSE) [![CurseForge](https://img.shields.io/badge/CurseForge-MatTooltip-f16436)](https://www.curseforge.com/wow/addons/mattooltip)
 
 Adds lines to item tooltips for every **crafting mat** (Trade Goods: cloth, herbs, ore and bars, leather, elemental, enchanting and more):
 - **AH (your scan)**: the lowest per-unit buyout from your newest full AH scan (this addon's or PriceLog's).
@@ -22,6 +22,8 @@ Adds lines to item tooltips for every **crafting mat** (Trade Goods: cloth, herb
   - HOLD when there's no scan yet. Never-vendor mats are never VENDOR.
   - A scan older than 3 days adds "price is old".
   - On WoW: Forever the client reports no realm name, so prices are kept in one price book per faction: your characters of the same faction on different realms share it, and a scan on one realm replaces the other realm's prices.
+  - The SELL ON AH / VENDOR / HOLD line is a **Market** verdict from auction and vendor prices. Hold Shift for craft-versus-buy on bolts, bars and cured hides when those prices are fresh. If this character has the profession it is labelled **You**; otherwise it is labelled **Market** and names the profession required.
+  - Master Chef (Forever Legacy) can raise expected cooking yield. `/mattip proc auto` reads the talent; `/mattip proc 1.5` sets a manual +50% expected yield; `/mattip proc off` turns it off.
 
 It never buys, sells, posts or clicks anything. The scan only runs when you type the command.
 
@@ -35,12 +37,11 @@ Old or undated low auction prices give HOLD rather than VENDOR; high-price recom
 
 ## Download
 - **CurseForge:** https://www.curseforge.com/wow/addons/mattooltip. Author: [MasterRed92](https://www.curseforge.com/members/masterred/projects).
-- **Wago Addons:** https://addons.wago.io/addons/mattooltip.
 - **GitHub:** [Releases](https://github.com/masterred92/MatTooltip/releases) · [Issues](https://github.com/masterred92/MatTooltip/issues)
 - **Companion addons** (optional, they share AH scans): [NeutralFlip](https://github.com/masterred92/NeutralFlip) · [PriceLog](https://github.com/masterred92/PriceLog) · [GoldPerSpot](https://github.com/masterred92/GoldPerSpot) · [Dwarf Explorer's Bible](https://www.curseforge.com/wow/addons/dwarf-explorers-bible)
 
 ## Commands
-`/mattip scan` (at an open AH, out of combat; about once per 15 minutes) · `never <id|link>` · `unnever <id>` · `list` · `margin 1.1` · `toggle` · `plugins` · `report`
+`/mattip scan` (at an open AH, out of combat; about once per 15 minutes) · `never <id|link>` · `unnever <id>` · `list` · `margin 1.1` · `proc` · `toggle` · `plugins` · `report`
 
 Upgrading from 0.1.0: your settings and prices move to `KennyMatTooltipDB` automatically on first login.
 

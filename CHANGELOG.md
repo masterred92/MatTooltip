@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+- Tooltip hover still only appends lines; skill and Master Chef state are cached and are not refreshed in combat.
+- Bagnon bag markers do not create new tags in combat. `/mattip bagnon` waits until combat ends.
+- SELL ON AH / VENDOR / HOLD stays a labelled Market verdict. Shift shows craft-versus-buy for known bolt, bar and cured-hide conversions when prices are fresh, labelled You or Market from this character's professions.
+- Optional Master Chef expected-yield multiplier (`/mattip proc`). Meat craft hints from Dwarf Explorer's Bible are hidden when this character has no Cooking.
+- Download notes list GitHub and CurseForge.
+
 ## 0.5.2
 - Documented a WoW: Forever limit: the client reports no realm name, so auction prices are kept in one price book per faction. Your characters of the same faction on different realms share it, and a scan on one realm replaces the other realm's prices.
 - KennyShared 2.0.1: settings load safely after going back to an older version of the addon; saved data from a newer version no longer causes a Lua error on login.
@@ -49,7 +56,7 @@
 - Tests now fail CI on any luacheck warning, and the API check also covers Bagnon and LibDataBroker calls.
 
 ## 0.2.0 (first public release)
-- Added the CurseForge and Wago project IDs to the TOC for automatic packaging, and an icon for the AddOns list (`media/icon.tga`).
+- Added the CurseForge project ID to the TOC for automatic packaging, and an icon for the AddOns list (`media/icon.tga`).
 - Uses PriceLog prices when they're newer, adds a tooltip-provider plugin API and `/mattip report`. Settings migrate from 0.1.0 automatically.
 
 ## 0.1.0 (2026-10-14, GitHub only)

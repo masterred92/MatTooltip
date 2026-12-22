@@ -6,8 +6,13 @@ local L = Core.L
 local CLASS_TRADEGOODS = 7 -- Trade Goods: leather, herbs, cloth, metal and stone, elemental, enchanting...
 local SCHEMA = 1
 local PROVIDER_FORMAT = 1
+local SKILL_COOKING = 185
+local MASTER_CHEF_SPELL = 1225457 -- Forever Legacy: cooking recipes have a 10-50% chance of an extra result
+local SUBCLASS_MEAT = 8
 
 local DEFAULTS = { enabled = true, ahCut = 0.05, sellMargin = 1.10, staleDays = 3, bagnon = true }
+-- Optional craftProc: nil = auto from Master Chef, 1 = off, 1.0-2.0 = manual expected-yield multiplier.
+-- Kept out of DEFAULTS so old SavedVariables stay unchanged until the player sets it.
 -- Seeded never-vendor mats (IDs checked against auctionhouse.fyi Forever item data, build 1.60.1.70009).
 -- Users override per item in db.neverVendor ([id] = true / false); new seeds reach old users.
 local SEED_NEVER = { [249427] = true, [249399] = true } -- Pristine Leather, Frilled Lichen
@@ -147,6 +152,136 @@ function M.ItemVerdict(itemID)
   return M.Verdict(itemID, info and info.sellPrice, rec, C.Now(), settings, M.IsNeverVendor(itemID)), rec, info
 end
 function M.Settings() return settings end
+
+-- Expected extra copies from a proc chance (Master Chef 50% -> 1.5). Chance is 0-1.
+function M.ExpectedYield(base, chance)
+  base, chance = C.SafeNumber(base), C.SafeNumber(chance)
+  if not (base and base > 0 and base < math.huge) then return nil end
+  if not chance or chance < 0 then chance = 0 elseif chance > 1 then chance = 1 end
+  return base * (1 + chance)
+end
+
+-- Craft cost per output unit versus the AH buy price. Positive spread: crafting is cheaper than buying.
+function M.CraftVsBuy(reagentCost, buyPrice, yieldMult)
+  reagentCost, buyPrice, yieldMult = C.SafeNumber(reagentCost), C.SafeNumber(buyPrice), C.SafeNumber(yieldMult)
+  if not (reagentCost and reagentCost > 0 and reagentCost < math.huge and buyPrice and buyPrice > 0 and buyPrice < math.huge
+      and yieldMult and yieldMult > 0 and yieldMult < math.huge) then return nil end
+  local craft = reagentCost / yieldMult
+  return { craft = craft, buy = buyPrice, spread = buyPrice - craft }
+end
+
+-- Scale a DEB-style extra (output after cut minus raw inputs) by an expected-yield multiplier.
+function M.ProcAdjustedExtra(extra, outputNet, yieldMult)
+  extra, outputNet, yieldMult = C.SafeNumber(extra), C.SafeNumber(outputNet), C.SafeNumber(yieldMult)
+  if not (extra and extra > 0 and extra < math.huge) then return extra end
+  if not (yieldMult and yieldMult > 1 and yieldMult < math.huge and outputNet and outputNet > 0) then return extra end
+  return extra + outputNet * (yieldMult - 1)
+end
+
+-- Compact conversions whose Forever reagents and products are known. skill is the SkillLine ID.
+-- { product, skill, need, yield, reagents = { {id, n}, ... } }
+local CONVERSIONS = {
+  [2996] = { skill = 197, need = 1, yield = 1, reagents = { { 2589, 2 } } }, -- Bolt of Linen Cloth
+  [2997] = { skill = 197, need = 1, yield = 1, reagents = { { 2592, 3 } } }, -- Bolt of Woolen Cloth
+  [4305] = { skill = 197, need = 1, yield = 1, reagents = { { 4306, 4 } } }, -- Bolt of Silk Cloth
+  [4339] = { skill = 197, need = 1, yield = 1, reagents = { { 4338, 5 } } }, -- Bolt of Mageweave
+  [14048] = { skill = 197, need = 1, yield = 1, reagents = { { 14047, 5 } } }, -- Bolt of Runecloth
+  [2840] = { skill = 186, need = 1, yield = 1, reagents = { { 2770, 1 } } }, -- Copper Bar
+  [3576] = { skill = 186, need = 1, yield = 1, reagents = { { 2771, 1 } } }, -- Tin Bar
+  [2841] = { skill = 186, need = 1, yield = 2, reagents = { { 2840, 1 }, { 3576, 1 } } }, -- Bronze Bar (Forever: 2 bars)
+  [3575] = { skill = 186, need = 1, yield = 1, reagents = { { 2772, 1 } } }, -- Iron Bar
+  [2842] = { skill = 186, need = 1, yield = 1, reagents = { { 2775, 1 } } }, -- Silver Bar
+  [3577] = { skill = 186, need = 1, yield = 1, reagents = { { 2776, 1 } } }, -- Gold Bar
+  [3860] = { skill = 186, need = 1, yield = 1, reagents = { { 3858, 1 } } }, -- Mithril Bar
+  [6037] = { skill = 186, need = 1, yield = 1, reagents = { { 7911, 1 } } }, -- Truesilver Bar
+  [12359] = { skill = 186, need = 1, yield = 1, reagents = { { 10620, 1 } } }, -- Thorium Bar
+  [4231] = { skill = 165, need = 1, yield = 1, reagents = { { 783, 1 }, { 4289, 1 } } }, -- Cured Light Hide
+  [4233] = { skill = 165, need = 1, yield = 1, reagents = { { 4232, 1 }, { 4289, 1 } } }, -- Cured Medium Hide
+  [4236] = { skill = 165, need = 1, yield = 1, reagents = { { 4235, 1 }, { 4289, 3 } } }, -- Cured Heavy Hide
+  [15407] = { skill = 165, need = 1, yield = 2, reagents = { { 8171, 1 }, { 15409, 1 } } }, -- Cured Rugged Hide
+}
+M.Conversions = CONVERSIONS
+
+local SKILL_NAME = { [197] = "Tailoring", [186] = "Mining", [165] = "Leatherworking", [185] = "Cooking" }
+
+local skills, chefChance, contextReady = {}, 0, false
+
+local function skillRank(skillID)
+  if not (C_SkillInfo and C_SkillInfo.GetSkillLineInfoByID) then return nil end
+  local info = C_SkillInfo.GetSkillLineInfoByID(skillID)
+  if type(info) ~= "table" then return 0 end
+  local rank = C.SafeNumber(info.rank)
+  if rank and rank > 0 then return rank end
+  return 0
+end
+
+local function readChefChance()
+  local aura = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID and C_UnitAuras.GetPlayerAuraBySpellID(MASTER_CHEF_SPELL)
+  if type(aura) == "table" then
+    local pts = aura.points
+    local v = type(pts) == "table" and C.SafeNumber(pts[1]) or C.SafeNumber(pts)
+    if v and v >= 10 and v <= 50 then return v / 100 end
+  end
+  return 0
+end
+
+function M.RefreshContext()
+  if C.InCombat() then return false end
+  for id in pairs(SKILL_NAME) do skills[id] = skillRank(id) end
+  chefChance = readChefChance()
+  contextReady = true
+  return true
+end
+
+function M.SkillRank(skillID)
+  if not contextReady and not C.InCombat() then M.RefreshContext() end
+  return skills[skillID]
+end
+
+function M.CraftProcMultiplier(cooking)
+  local override = settings and C.SafeNumber(settings.craftProc)
+  if override then
+    if override < 1 then override = 1 elseif override > 2 then override = 2 end
+    return override
+  end
+  if cooking then
+    if not contextReady and not C.InCombat() then M.RefreshContext() end
+    if chefChance > 0 then return 1 + chefChance end
+  end
+  return 1
+end
+
+local function freshFactionPrice(itemID, now, cfg)
+  local rec = M.GetPriceRecord(itemID)
+  if not rec or rec.market ~= "faction" then return nil end
+  local p, t = C.SafeNumber(rec.p), C.SafeNumber(rec.t)
+  if not (p and p > 0 and p < math.huge and t and t > 0 and t <= now and now - t <= cfg.staleDays * 86400) then return nil end
+  return p
+end
+
+function M.ConversionSpread(itemID, now, cfg)
+  local conv = CONVERSIONS[itemID]
+  if not conv then return nil end
+  now, cfg = now or C.Now(), cfg or settings
+  if not cfg then return nil end
+  local buy = freshFactionPrice(itemID, now, cfg)
+  if not buy then return nil end
+  local cost = 0
+  for i = 1, #conv.reagents do
+    local id, n = conv.reagents[i][1], conv.reagents[i][2]
+    local p = freshFactionPrice(id, now, cfg)
+    if not p then return nil end
+    cost = cost + p * n
+  end
+  local cooking = conv.skill == SKILL_COOKING
+  local yieldMult = conv.yield * M.CraftProcMultiplier(cooking)
+  local spread = M.CraftVsBuy(cost, buy, yieldMult)
+  if not spread then return nil end
+  spread.skill, spread.need, spread.cooking = conv.skill, conv.need, cooking
+  spread.rank = M.SkillRank(conv.skill)
+  spread.yours = spread.rank ~= nil and spread.rank >= conv.need
+  return spread
+end
 -- For our other addons: our own scan prices (used only when PriceLog isn't installed) and the verdict per mat.
 ns.Hub.RegisterPrices(ADDON, ownPrice)
 ns.Hub.Provide("verdict", ADDON, function(itemID) return (M.ItemVerdict(itemID)) end)
@@ -178,18 +313,37 @@ local function addLines(tooltip, itemID)
         comparison.difference < 0 and "-" or "+", C.Money(math.abs(comparison.difference))), 0.6, 0.6, 0.6, true)
     end
     if IsShiftKeyDown and IsShiftKeyDown() then
+      local spread = M.ConversionSpread(itemID, C.Now(), settings)
+      if spread then
+        local who = spread.yours and "You" or "Market"
+        local need = (not spread.yours) and SKILL_NAME[spread.skill] and (" (needs " .. SKILL_NAME[spread.skill] .. ")") or ""
+        local side = spread.spread >= 0 and "craft cheaper by " or "buy cheaper by "
+        tooltip:AddLine(("%s: craft %s vs buy %s, %s%s%s"):format(
+          who, C.Money(spread.craft), C.Money(spread.buy), side, C.Money(math.abs(spread.spread)), need), 0.6, 0.8, 0.8, true)
+      end
       local deb = _G.KennyDwarfExplorersBible
       if type(deb) == "table" and type(deb.CraftAlternative) == "function" then
         local ok, option = pcall(deb.CraftAlternative, itemID)
         local extra = ok and type(option) == "table" and C.SafeNumber(option.extra)
         local name = extra and C.Safe(option.name)
         if extra and extra > 0 and extra < math.huge and type(name) == "string" then
-          tooltip:AddLine("Craft option: " .. name .. " +" .. C.Money(extra) .. " vs selling raw inputs / craft (estimated)", 0.6, 0.8, 0.8, true)
+          local _, sub = C.GetItemClass(itemID)
+          local cooking = sub == SUBCLASS_MEAT
+          local cookRank = M.SkillRank(SKILL_COOKING)
+          if not (cooking and cookRank ~= nil and cookRank < 1) then
+            local mult = M.CraftProcMultiplier(cooking)
+            if cooking and mult > 1 then
+              local product = C.SafeNumber(option.product)
+              local out = product and freshFactionPrice(product, C.Now(), settings)
+              extra = M.ProcAdjustedExtra(extra, out and math.floor(out * (1 - settings.ahCut)), mult) or extra
+            end
+            tooltip:AddLine("You: Craft option: " .. name .. " +" .. C.Money(extra) .. " vs selling raw inputs / craft (estimated)", 0.6, 0.8, 0.8, true)
+          end
         end
       end
     end
     if never then tooltip:AddLine("|cffff4040NEVER VENDOR|r (scarce)") end
-    tooltip:AddLine(COLORS[v] .. v .. "|r" .. (why and (" |cff999999(" .. why .. ")|r") or ""))
+    tooltip:AddLine("|cff999999Market|r " .. COLORS[v] .. v .. "|r" .. (why and (" |cff999999(" .. why .. ")|r") or ""))
     local trend = ns.Hub.Ask("trend", itemID) -- from PriceLog, when it has a week of prices
     if trend then tooltip:AddLine(("|cff999999%s: %s (%+.0f%%)|r"):format(L["7-day trend"], trend.label, trend.change * 100)) end
   end
@@ -249,6 +403,8 @@ f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("AUCTION_HOUSE_SHOW")
 f:RegisterEvent("AUCTION_HOUSE_CLOSED")
 f:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE")
+f:RegisterEvent("SKILL_LINES_CHANGED")
+f:RegisterEvent("UNIT_AURA")
 f:SetScript("OnEvent", function(_, event, arg1)
   if event == "ADDON_LOADED" and arg1 == ADDON then
     local src = KennyMatTooltipDB
@@ -269,6 +425,8 @@ f:SetScript("OnEvent", function(_, event, arg1)
     scanToken = scanToken + 1
     local token, key = scanToken, scope()
     C_Timer.After(2, function() if token == scanToken and scanning then ProcessScan(token, key) end end)
+  elseif event == "SKILL_LINES_CHANGED" or (event == "UNIT_AURA" and arg1 == "player") then
+    if not C.InCombat() then M.RefreshContext() end
   end
 end)
 
@@ -279,7 +437,8 @@ end
 Core.Setup({ cmd = "/mattip",
   required = { "C_AuctionHouse.ReplicateItems", "C_AuctionHouse.GetNumReplicateItems", "C_AuctionHouse.GetReplicateItemInfo",
     "C_AuctionHouse.IsThrottledMessageSystemReady", "C_Item.GetItemInfo", "C_Item.GetItemInfoInstant", "TooltipDataProcessor.AddTooltipPostCall" },
-  optional = { "KennyPriceLog", "Auctionator.API.v1.GetAuctionPriceByItemID", "LibStub", "Bagnon" },
+  optional = { "KennyPriceLog", "Auctionator.API.v1.GetAuctionPriceByItemID", "LibStub", "Bagnon",
+    "C_SkillInfo.GetSkillLineInfoByID", "C_UnitAuras.GetPlayerAuraBySpellID" },
   db = function() return db end,
   firstRun = { L["Welcome! Crafting mats now show an AH price and a SELL ON AH / VENDOR / HOLD verdict. /mattip for commands."] }, -- one line on first install only
   debugLines = function()
@@ -315,7 +474,19 @@ SlashCmdList.KENNYMATTOOLTIP = function(msg)
     if not v or v < 0.5 or v > 10 then Core.Print("usage: /mattip margin <0.5 to 10> (1.10 = AH must beat vendor by 10%). Now " .. settings.sellMargin) return end
     settings.sellMargin = v; Core.Print(("margin set to %s: SELL ON AH when the AH price after the cut beats vendor by %d%% or more."):format(v, math.floor((v - 1) * 100 + 0.5)))
   elseif cmd == "toggle" then settings.enabled = not settings.enabled; Core.Print("tooltip lines " .. (settings.enabled and "on." or "off."))
+  elseif cmd == "proc" then
+    if arg == "" then
+      local mode = settings.craftProc == nil and "auto" or tostring(settings.craftProc)
+      Core.Print("craft proc " .. mode .. " (auto reads Master Chef; 1 = off; 1.5 = +50% expected yield).")
+    elseif arg == "auto" then settings.craftProc = nil; Core.Print("craft proc auto.")
+    elseif arg == "off" then settings.craftProc = 1; Core.Print("craft proc off.")
+    else
+      local v = tonumber(arg)
+      if not v or v < 1 or v > 2 then Core.Print("usage: /mattip proc auto | off | <1.0 to 2.0>") return end
+      settings.craftProc = v; Core.Print("craft proc set to " .. v .. ".")
+    end
   elseif cmd == "bagnon" then
+    if C.InCombat() then Core.Print("not in combat.") return end
     settings.bagnon = not settings.bagnon
     Core.Print("Bagnon bag markers " .. (settings.bagnon and "on." or "off.") .. (M.RefreshBagnon and M.RefreshBagnon() and "" or " (Bagnon isn't loaded)"))
   elseif cmd == "list" then
@@ -329,6 +500,6 @@ SlashCmdList.KENNYMATTOOLTIP = function(msg)
     Core.ShowReport({ "schema " .. tostring(db.schema), "prices stored: " .. n, "enabled: " .. tostring(settings.enabled),
       "PriceLog loaded: " .. tostring(KennyPriceLog ~= nil), "providers: " .. #providers.list })
   else
-    Core.Print("/mattip scan | never <id> | unnever <id> | list | margin <x> | toggle | bagnon | plugins | debug | report")
+    Core.Print("/mattip scan | never <id> | unnever <id> | list | margin <x> | proc | toggle | bagnon | plugins | debug | report")
   end
 end
