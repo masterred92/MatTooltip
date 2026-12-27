@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.1
+- Supports WoW: Forever 1.60.1 and 1.60.2.
+
 ## 0.6.0
 - Tooltip hover still only appends lines; skill and Master Chef state are cached and are not refreshed in combat.
 - Bagnon bag markers do not create new tags in combat. `/mattip bagnon` waits until combat ends.

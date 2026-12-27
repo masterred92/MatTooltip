@@ -1,8 +1,8 @@
-## Interface: 16001
+## Interface: 16001, 16002
 ## Title: Mat Tooltip
 ## Notes: AH and vendor prices plus a SELL ON AH / VENDOR / HOLD verdict on every crafting mat (Trade Goods).
 ## Author: Kenny
-## Version: 0.6.0
+## Version: 0.6.1
 ## SavedVariables: KennyMatTooltipDB, MatTooltipDB
 ## OptionalDeps: PriceLog, LibDataBroker-1.1, BagBrother, Bagnon
 ## X-License: MIT
